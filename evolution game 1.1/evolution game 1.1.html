@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Bacterial Evolution Simulator v1.1</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body, html {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #060e17;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #e4eef7;
+    }
+    canvas#gameCanvas { display: block; width: 100vw; height: 100vh; }
+
+    .overlay {
+      position: fixed; inset: 0;
+      background: radial-gradient(circle at center, rgba(12, 26, 40, 0.85), rgba(4, 9, 15, 0.96));
+      backdrop-filter: blur(8px);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 100;
+    }
+    .overlay.hidden { display: none; }
+
+    .modal {
+      background: rgba(13, 27, 42, 0.95);
+      border: 1px solid rgba(93, 173, 226, 0.35);
+      border-radius: 18px; padding: 24px 28px;
+      max-width: 820px; width: 92%;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.75);
+      text-align: center;
+      max-height: 92vh; overflow-y: auto;
+    }
+    .menu-box { max-width: 440px; }
+    .game-logo {
+      font-size: 27px; font-weight: 800; letter-spacing: 0.5px;
+      background: linear-gradient(135deg, #5dade2, #58d68d);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+    .menu-sub { font-size: 13px; color: #8fa6bc; margin-bottom: 24px; }
+    .menu-btn {
+      display: block; width: 100%; padding: 14px 20px; margin-bottom: 12px;
+      border-radius: 12px; border: 1px solid rgba(93, 173, 226, 0.3);
+      background: rgba(24, 46, 68, 0.85); color: #fff;
+      font-size: 16px; font-weight: 700; cursor: pointer;
+      transition: transform 0.12s, background 0.15s, border-color 0.15s;
+    }
+    .menu-btn:hover { transform: translateY(-2px); background: #1f4060; border-color: #5dade2; }
+    .menu-btn.primary { background: linear-gradient(135deg, #2980b9, #27ae60); border: none; }
+    .settings-grid { text-align: left; display: flex; flex-direction: column; gap: 15px; margin: 18px 0 22px; }
+    .setting-row { display: flex; flex-direction: column; gap: 6px; }
+    .setting-header { display: flex; justify-content: space-between; font-size: 13px; color: #cbd5e1; font-weight: 600; }
+    select, input[type="range"] {
+      width: 100%; padding: 9px 12px; border-radius: 8px;
+      background: #08121c; border: 1px solid rgba(93, 173, 226, 0.4);
+      color: #fff; font-size: 14px; outline: none; cursor: pointer;
+    }
+    input[type="range"] { padding: 0; height: 6px; accent-color: #5dade2; }
+
+    #hud {
+      position: fixed; top: 16px; left: 16px; right: 16px;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      pointer-events: none; gap: 12px; z-index: 10;
+    }
+    #hud.hidden, .controls-hint.hidden { display: none; }
+    .panel {
+      background: rgba(12, 24, 36, 0.84); backdrop-filter: blur(10px);
+      border: 1px solid rgba(93, 173, 226, 0.28); border-radius: 12px;
+      padding: 12px 16px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45); pointer-events: auto;
+    }
+    .species-title { font-size: 16px; font-weight: 700; color: #5dade2; margin-bottom: 6px; }
+    .bar-wrap { width: 240px; margin-bottom: 8px; }
+    .bar-label { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 4px; color: #b0c4d8; }
+    .bar-bg { width: 100%; height: 10px; background: rgba(255, 255, 255, 0.1); border-radius: 5px; overflow: hidden; position: relative; }
+    .bar-fill { height: 100%; width: 45%; background: #2ecc71; transition: width 0.1s, background 0.2s; }
+    .div-marker { position: absolute; top: 0; bottom: 0; left: 65%; width: 2px; background: #f1c40f; }
+    .dna-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(155, 89, 182, 0.22); border: 1px solid rgba(155, 89, 182, 0.5);
+      padding: 4px 10px; border-radius: 8px; font-weight: 700; color: #d2b4de; font-size: 13px;
+    }
+    .controls-hint {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+      background: rgba(12, 24, 36, 0.82); border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 8px 16px; border-radius: 20px; font-size: 12px; color: #9fb3c8;
+      pointer-events: none; white-space: nowrap; z-index: 10;
+    }
+    kbd { background: rgba(255, 255, 255, 0.14); padding: 2px 6px; border-radius: 4px; color: #fff; font-weight: 600; font-family: monospace; }
+    input[type="text"] {
+      width: 100%; max-width: 340px; padding: 10px 14px; border-radius: 8px;
+      border: 1px solid #3498db; background: #08121c; color: #fff;
+      font-size: 15px; outline: none; text-align: center; margin: 14px 0 16px;
+    }
+    .btn { padding: 10px 18px; border: none; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; transition: transform 0.1s, opacity 0.15s; }
+    .btn:hover:not(:disabled) { transform: translateY(-1px); opacity: 0.92; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-primary { background: #2980b9; color: #fff; }
+    .btn-success { background: #27ae60; color: #fff; }
+    .btn-secondary { background: #34495e; color: #ecf0f1; }
+    .btn-danger { background: rgba(231, 76, 60, 0.25); border: 1px solid #e74c3c; color: #ff8a80; padding: 4px 8px; font-size: 11px; }
+
+    .evo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 16px 0; }
+    .evo-card {
+      background: rgba(20, 38, 56, 0.92); border: 1px solid rgba(93, 173, 226, 0.28);
+      border-radius: 12px; padding: 12px; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    }
+    .evo-cat {
+      font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px;
+      padding: 2px 8px; border-radius: 10px; background: rgba(93, 173, 226, 0.18); color: #85c1e9; margin-bottom: 8px;
+    }
+    .evo-card canvas { width: 116px; height: 78px; background: #071019; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.08); margin-bottom: 8px; }
+    .evo-name { font-weight: 700; font-size: 14px; color: #ffffff; margin-bottom: 4px; }
+    .evo-desc { font-size: 11px; color: #9fb3c8; margin-bottom: 10px; line-height: 1.35; }
+    .traits-box { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 14px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.1); }
+    .trait-chip { background: rgba(52, 152, 219, 0.18); border: 1px solid rgba(52, 152, 219, 0.4); padding: 4px 10px; border-radius: 14px; font-size: 12px; display: flex; align-items: center; gap: 8px; }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <div class="overlay" id="mainMenuModal">
+    <div class="modal menu-box">
+      <div class="game-logo">BACTERIAL EVOLUTION</div>
+      <div class="menu-sub" data-i18n="menuSub">Симулятор выживания и эволюции микроорганизмов</div>
+      <button class="menu-btn primary" id="btnMenuPlay" data-i18n="play">Играть</button>
+      <button class="menu-btn" id="btnMenuSettings" data-i18n="settings">Настройки</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="settingsModal">
+    <div class="modal menu-box">
+      <h2 data-i18n="settingsTitle">Настройки</h2>
+      <div class="settings-grid">
+        <div class="setting-row">
+          <div class="setting-header"><span data-i18n="langLabel">Язык / Language</span></div>
+          <select id="langSelect">
+            <option value="ru">Русский</option><option value="en">English</option>
+            <option value="zh">中文 (Китайский)</option><option value="ja">日本語 (Японский)</option>
+            <option value="es">Español (Испанский)</option><option value="uk">Українська (Украинский)</option>
+            <option value="de">Deutsch (Немецкий)</option><option value="fr">Français (Французский)</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <div class="setting-header"><span data-i18n="gfxLabel">Качество графики</span><span id="gfxValText">Отличная</span></div>
+          <input type="range" id="gfxSlider" min="0" max="3" step="1" value="3">
+        </div>
+        <div class="setting-row">
+          <div class="setting-header"><span data-i18n="sfxLabel">Громкость звуков</span><span id="sfxValText">75%</span></div>
+          <input type="range" id="sfxSlider" min="0" max="100" step="1" value="75">
+        </div>
+        <div class="setting-row">
+          <div class="setting-header"><span data-i18n="bgmLabel">Громкость музыки</span><span id="bgmValText">80%</span></div>
+          <input type="range" id="bgmSlider" min="0" max="100" step="1" value="80">
+        </div>
+      </div>
+      <button class="btn btn-primary" id="btnCloseSettings" data-i18n="back">Назад</button>
+    </div>
+  </div>
+
+  <div id="hud" class="hidden">
+    <div class="panel">
+      <div class="species-title" id="hudSpecies">Профимис</div>
+      <div class="bar-wrap">
+        <div class="bar-label"><span data-i18n="satiety">Сытость (опасно &gt; 95%)</span><span id="hudFoodText">45%</span></div>
+        <div class="bar-bg"><div class="bar-fill" id="hudFoodBar"></div><div class="div-marker"></div></div>
+      </div>
+      <div class="dna-badge">🧬 <span data-i18n="dnaPoints">Очки ДНК</span>: <span id="hudDna">20</span></div>
+      <div id="hudDietBadge" style="margin-top: 6px; font-size: 11px; color: #85c1e9;"></div>
+    </div>
+    <div class="panel" style="text-align: right; font-size: 12px; color: #9fb3c8;">
+      <div><span data-i18n="livingCells">Живых клеток</span>: <strong id="hudPop" style="color:#fff;">1</strong></div>
+      <div id="hudTrackBadge" style="margin-top: 4px; font-size: 10px; color: #7f8c8d;">♪ Primordial Drift</div>
+      <div id="hudReady" style="margin-top: 6px; color: #f1c40f; display: none;" data-i18n="readyDivide">✨ Готово к делению! Нажми [H]</div>
+      <button class="btn btn-secondary" id="btnInGameSettings" style="margin-top: 8px; padding: 4px 10px; font-size: 11px;" data-i18n="settings">Настройки</button>
+    </div>
+  </div>
+
+  <div class="controls-hint hidden" id="controlsHint">
+    <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> — <span data-i18n="hintMove">плыть</span> •
+    <kbd>E</kbd> — <span data-i18n="hintEat">есть</span> •
+    <kbd>T</kbd> — <span data-i18n="hintExcrete">сброс веса</span> •
+    <kbd>Space</kbd> — <span data-i18n="hintDash">рывок</span> •
+    <kbd>H</kbd> — <span data-i18n="hintDiv">деление (от 65%)</span>
+  </div>
+
+  <div class="overlay hidden" id="nameModal">
+    <div class="modal menu-box">
+      <h2 id="nameModalTitle" data-i18n="nameTitle">Назови свой первичный вид</h2>
+      <p id="nameModalSub" data-i18n="nameSub">Ты — первая живая клетка в этом первобытном океане.</p>
+      <input type="text" id="speciesInput" placeholder="Prophimis" maxlength="22" autocomplete="off"><br>
+      <button class="btn btn-primary" id="confirmNameBtn" data-i18n="startLife">Начать жизнь</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="dividePromptModal">
+    <div class="modal menu-box">
+      <h2 data-i18n="divReadyTitle">Клетка готова к делению</h2>
+      <p data-i18n="divReadySub">Хочешь мутировать в новый вид или разделиться на две идентичные копии?</p>
+      <div style="display: flex; gap: 10px; justify-content: center; margin-top: 16px;">
+        <button class="btn btn-success" id="openEvoBtn" data-i18n="evolveBtn">🧬 Эволюционировать</button>
+        <button class="btn btn-secondary" id="simpleDivideBtn" data-i18n="cloneBtn">Просто разделиться (×2)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="evoModal">
+    <div class="modal">
+      <h2 data-i18n="evoMenuTitle">Выбери эволюционную мутацию</h2>
+      <p><span data-i18n="evoMenuSub">За одно деление можно выбрать 1 признак. Дочерняя клетка останется прежним видом.</span> (DNA: <strong id="evoDnaVal" style="color:#d2b4de;">0</strong>)</p>
+      <div class="evo-grid" id="evoCardsContainer"></div>
+      <div id="ownedTraitsSection" style="display:none;">
+        <div style="font-size:12px; color:#9fb3c8; margin-bottom:6px;" data-i18n="ownedLabel">Твои текущие признаки (удаление возвращает 50% ДНК):</div>
+        <div class="traits-box" id="ownedTraitsList"></div>
+      </div>
+      <button class="btn btn-secondary" id="cancelEvoBtn" data-i18n="cancelEvo">Выйти и просто разделиться на 2 копии</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="gameOverModal">
+    <div class="modal menu-box">
+      <h2 style="color:#e74c3c;" data-i18n="cellDied">Клетка погибла</h2>
+      <p id="gameOverReason" style="margin: 12px 0 18px;"></p>
+      <button class="btn btn-primary" onclick="location.reload()" data-i18n="restart">Начать заново</button>
+    </div>
+  </div>
+  <script>
+    const I18N = {
+      ru: {
+        menuSub: 'Симулятор выживания и эволюции микроорганизмов', play: 'Играть', settings: 'Настройки', settingsTitle: 'Настройки',
+        langLabel: 'Язык / Language', gfxLabel: 'Качество графики', gfxLevels: ['Плохая', 'Средняя', 'Высокая', 'Отличная'],
+        sfxLabel: 'Громкость звуков', bgmLabel: 'Громкость музыки', back: 'Назад',
+        satiety: 'Сытость (опасно > 95%)', dnaPoints: 'Очки ДНК', livingCells: 'Живых клеток',
+        readyDivide: '✨ Готово к делению! Нажми [H]', hintMove: 'плыть', hintEat: 'есть', hintExcrete: 'сброс веса', hintDash: 'рывок',
+        hintDiv: 'деление (от 65%)', nameTitle: 'Назови свой первичный вид',
+        nameSub: 'Ты — первая живая клетка в этом первобытном океане.', startLife: 'Начать жизнь',
+        divReadyTitle: 'Клетка готова к делению', divReadySub: 'Хочешь мутировать в новый вид или разделиться на две идентичные копии?',
+        evolveBtn: '🧬 Эволюционировать', cloneBtn: 'Просто разделиться (×2)',
+        evoMenuTitle: 'Выбери эволюционную мутацию', evoMenuSub: 'За одно деление можно выбрать 1 признак. Дочерняя клетка останется прежним видом.',
+        ownedLabel: 'Твои текущие признаки (удаление возвращает 50% ДНК):', cancelEvo: 'Выйти и просто разделиться на 2 копии',
+        cellDied: 'Клетка погибла', restart: 'Начать заново', newSpeciesTitle: 'Новый эволюционный вид!',
+        newSpeciesSub: 'Дай имя своему новому виду:', continueEvo: 'Продолжить эволюцию',
+        removeBtn: 'Убрать', deathBurst: 'Осмотический разрыв мембраны от переедания!', deathStarve: 'Клетка погибла от истощения и голода.',
+        deathEaten: 'Тебя поглотила более крупная хищная бактерия!'
+      },
+      en: {
+        menuSub: 'Microorganism Survival & Evolution Simulator', play: 'Play', settings: 'Settings', settingsTitle: 'Settings',
+        langLabel: 'Language', gfxLabel: 'Graphics Quality', gfxLevels: ['Low', 'Medium', 'High', 'Ultra'],
+        sfxLabel: 'Sound Effects Volume', bgmLabel: 'Music Volume', back: 'Back',
+        satiety: 'Satiety (danger > 95%)', dnaPoints: 'DNA Points', livingCells: 'Living Cells',
+        readyDivide: '✨ Ready to divide! Press [H]', hintMove: 'swim', hintEat: 'eat', hintExcrete: 'excrete', hintDash: 'dash',
+        hintDiv: 'divide (at 65%)', nameTitle: 'Name your primordial species',
+        nameSub: 'You are the first living cell in this primordial ocean.', startLife: 'Begin Life',
+        divReadyTitle: 'Cell Ready to Divide', divReadySub: 'Mutate into a new species or split into two identical copies?',
+        evolveBtn: '🧬 Evolve', cloneBtn: 'Simple Split (×2)',
+        evoMenuTitle: 'Choose an Evolutionary Mutation', evoMenuSub: 'Pick 1 trait per division. Daughter cell stays the previous species.',
+        ownedLabel: 'Current traits (removing refunds 50% DNA):', cancelEvo: 'Exit & split into 2 copies',
+        cellDied: 'Cell Perished', restart: 'Restart', newSpeciesTitle: 'New Evolutionary Species!',
+        newSpeciesSub: 'Name your new species:', continueEvo: 'Continue Evolution',
+        removeBtn: 'Remove', deathBurst: 'Osmotic membrane rupture from overeating!', deathStarve: 'Cell died of starvation.',
+        deathEaten: 'You were engulfed by a larger predatory bacterium!'
+      },
+      zh: {
+        menuSub: '微生物生存与进化模拟器', play: '开始游戏', settings: '设置', settingsTitle: '游戏设置',
+        langLabel: '语言', gfxLabel: '画质等级', gfxLevels: ['低', '中', '高', '极高'],
+        sfxLabel: '音效音量', bgmLabel: '音乐音量', back: '返回',
+        satiety: '饱食度 (危险 > 95%)', dnaPoints: 'DNA点数', livingCells: '存活细胞',
+        readyDivide: '✨ 可以分裂了！按 [H]', hintMove: '游动', hintEat: '吞噬', hintExcrete: '排泄减重', hintDash: '冲刺',
+        hintDiv: '分裂 (需 65%)', nameTitle: '命名你的原始物种',
+        nameSub: '你是这片原始海洋中的第一个活细胞。', startLife: '开始生命',
+        divReadyTitle: '细胞准备分裂', divReadySub: '你想变异成新物种，还是分裂成两个相同的复制体？',
+        evolveBtn: '🧬 进化', cloneBtn: '直接分裂 (×2)',
+        evoMenuTitle: '选择一项进化突变', evoMenuSub: '每次分裂可选择1个特征，子细胞将保留原物种。',
+        ownedLabel: '当前特征（移除返还 50% DNA）：', cancelEvo: '退出并直接分裂为2个',
+        cellDied: '细胞死亡', restart: '重新开始', newSpeciesTitle: '新物种诞生！',
+        newSpeciesSub: '为你的新物种命名：', continueEvo: '继续进化',
+        removeBtn: '移除', deathBurst: '过度进食导致细胞膜渗透破裂！', deathStarve: '细胞因饥饿衰竭而死。',
+        deathEaten: '你被更大的捕食性细菌吞噬了！'
+      },
+      ja: {
+        menuSub: '微生物サバイバル＆進化シミュレーター', play: 'プレイ', settings: '設定', settingsTitle: '設定',
+        langLabel: '言語', gfxLabel: 'グラフィック品質', gfxLevels: ['低', '中', '高', '最高'],
+        sfxLabel: '効果音音量', bgmLabel: '音楽音量', back: '戻る',
+        satiety: '満腹度 (危険 > 95%)', dnaPoints: 'DNAポイント', livingCells: '生存細胞数',
+        readyDivide: '✨ 分裂可能！[H]キーを押す', hintMove: '移動', hintEat: '捕食', hintExcrete: '排出', hintDash: 'ダッシュ',
+        hintDiv: '分裂 (65%以上)', nameTitle: '最初の種に名前をつける',
+        nameSub: 'あなたは原始の海に誕生した最初の生命です。', startLife: '生命を始める',
+        divReadyTitle: '細胞分裂の準備完了', divReadySub: '新種へ進化しますか？それとも同じコピーに分裂しますか？',
+        evolveBtn: '🧬 進化する', cloneBtn: 'そのまま分裂 (×2)',
+        evoMenuTitle: '進化の突然変異を選択', evoMenuSub: '1回の分裂で1つの形質を選択できます。娘細胞は元の種のままです。',
+        ownedLabel: '現在の形質（削除するとDNAの50%を還元）：', cancelEvo: '閉じて2つに分裂する',
+        cellDied: '細胞が死滅しました', restart: 'やり直す', newSpeciesTitle: '新種誕生！',
+        newSpeciesSub: '新しい種の名前を入力：', continueEvo: '進化を続ける',
+        removeBtn: '削除', deathBurst: '食べ過ぎによる浸透圧破裂！', deathStarve: '飢餓により細胞が死滅しました。',
+        deathEaten: 'より大きな捕食性細菌に飲み込まれました！'
+      },
+      es: {
+        menuSub: 'Simulador de Supervivencia y Evolución Microbiana', play: 'Jugar', settings: 'Ajustes', settingsTitle: 'Ajustes',
+        langLabel: 'Idioma', gfxLabel: 'Calidad Gráfica', gfxLevels: ['Baja', 'Media', 'Alta', 'Ultra'],
+        sfxLabel: 'Volumen de Efectos', bgmLabel: 'Volumen de Música', back: 'Volver',
+        satiety: 'Saciedad (peligro > 95%)', dnaPoints: 'Puntos ADN', livingCells: 'Células vivas',
+        readyDivide: '✨ ¡Lista para dividirse! Pulsa [H]', hintMove: 'nadar', hintEat: 'comer', hintExcrete: 'excretar', hintDash: 'impulso',
+        hintDiv: 'dividir (65%)', nameTitle: 'Nombra tu especie primaria',
+        nameSub: 'Eres la primera célula viva en este océano primordial.', startLife: 'Comenzar vida',
+        divReadyTitle: 'Célula lista para dividirse', divReadySub: '¿Quieres mutar en una nueva especie o dividirte en dos copias?',
+        evolveBtn: '🧬 Evolucionar', cloneBtn: 'División simple (×2)',
+        evoMenuTitle: 'Elige una mutación evolutiva', evoMenuSub: 'Elige 1 rasgo por división. La célula hija conserva la especie anterior.',
+        ownedLabel: 'Rasgos actuales (quitar devuelve 50% ADN):', cancelEvo: 'Salir y dividirse en 2 copias',
+        cellDied: 'La célula ha muerto', restart: 'Reiniciar', newSpeciesTitle: '¡Nueva especie evolutiva!',
+        newSpeciesSub: 'Nombra tu nueva especie:', continueEvo: 'Continuar evolución',
+        removeBtn: 'Quitar', deathBurst: '¡Ruptura osmótica por comer demasiado!', deathStarve: 'La célula murió de inanición.',
+        deathEaten: '¡Fuiste devorado por una bacteria depredadora más grande!'
+      },
+      uk: {
+        menuSub: 'Симулятор виживання та еволюції мікроорганізмів', play: 'Грати', settings: 'Налаштування', settingsTitle: 'Налаштування',
+        langLabel: 'Мова', gfxLabel: 'Якість графіки', gfxLevels: ['Низька', 'Середня', 'Висока', 'Відмінна'],
+        sfxLabel: 'Гучність звуків', bgmLabel: 'Гучність музики', back: 'Назад',
+        satiety: 'Ситість (небезпечно > 95%)', dnaPoints: 'Очки ДНК', livingCells: 'Живих клітин',
+        readyDivide: '✨ Готово до поділу! Натисни [H]', hintMove: 'плисти', hintEat: 'їсти', hintExcrete: 'скидання ваги', hintDash: 'ривок',
+        hintDiv: 'поділ (від 65%)', nameTitle: 'Назви свій первинний вид',
+        nameSub: 'Ти — перша жива клітина в цьому первісному океані.', startLife: 'Почати життя',
+        divReadyTitle: 'Клітина готова до поділу', divReadySub: 'Хочеш мутувати в новий вид чи розділитися на дві однакові копії?',
+        evolveBtn: '🧬 Еволюціонувати', cloneBtn: 'Просто розділитися (×2)',
+        evoMenuTitle: 'Обери еволюційну мутацію', evoMenuSub: 'За один поділ можна обрати 1 ознаку. Дочірня клітина залишиться старим видом.',
+        ownedLabel: 'Твої поточні ознаки (видалення повертає 50% ДНК):', cancelEvo: 'Вийти і просто розділитися на 2 копії',
+        cellDied: 'Клітина загинула', restart: 'Почати заново', newSpeciesTitle: 'Новий еволюційний вид!',
+        newSpeciesSub: 'Дай назву своєму новому виду:', continueEvo: 'Продовжити еволюцію',
+        removeBtn: 'Прибрати', deathBurst: 'Осмотичний розрив мембрани від переїдання!', deathStarve: 'Клітина загинула від голоду.',
+        deathEaten: 'Тебе поглинула більша хижа бактерія!'
+      },
+      de: {
+        menuSub: 'Mikroorganismen-Überlebens- & Evolutionssimulator', play: 'Spielen', settings: 'Einstellungen', settingsTitle: 'Einstellungen',
+        langLabel: 'Sprache', gfxLabel: 'Grafikqualität', gfxLevels: ['Niedrig', 'Mittel', 'Hoch', 'Ultra'],
+        sfxLabel: 'Effektlautstärke', bgmLabel: 'Musiklautstärke', back: 'Zurück',
+        satiety: 'Sättigung (Gefahr > 95%)', dnaPoints: 'DNA-Punkte', livingCells: 'Lebende Zellen',
+        readyDivide: '✨ Bereit zur Teilung! Drücke [H]', hintMove: 'schwimmen', hintEat: 'fressen', hintExcrete: 'ausscheiden', hintDash: 'Sprint',
+        hintDiv: 'Teilung (ab 65%)', nameTitle: 'Benenne deine Ur-Art',
+        nameSub: 'Du bist die erste lebende Zelle in diesem Urozean.', startLife: 'Leben beginnen',
+        divReadyTitle: 'Zelle bereit zur Teilung', divReadySub: 'In eine neue Art mutieren oder in zwei Kopien teilen?',
+        evolveBtn: '🧬 Evolvieren', cloneBtn: 'Einfache Teilung (×2)',
+        evoMenuTitle: 'Wähle eine evolutionäre Mutation', evoMenuSub: '1 Merkmal pro Teilung. Die Tochterzelle bleibt die alte Art.',
+        ownedLabel: 'Aktuelle Merkmale (Entfernen erstattet 50% DNA):', cancelEvo: 'Beenden & in 2 Kopien teilen',
+        cellDied: 'Zelle gestorben', restart: 'Neu starten', newSpeciesTitle: 'Neue evolutionäre Art!',
+        newSpeciesSub: 'Gib deiner neuen Art einen Namen:', continueEvo: 'Evolution fortsetzen',
+        removeBtn: 'Entfernen', deathBurst: 'Osmotischer Membranriss durch Überfressen!', deathStarve: 'Die Zelle ist verhungert.',
+        deathEaten: 'Du wurdest von einem größeren Raubbakterium verschlungen!'
+      },
+      fr: {
+        menuSub: 'Simulateur de Survie et d’Évolution Microbienne', play: 'Jouer', settings: 'Paramètres', settingsTitle: 'Paramètres',
+        langLabel: 'Langue', gfxLabel: 'Qualité Graphique', gfxLevels: ['Basse', 'Moyenne', 'Haute', 'Excellente'],
+        sfxLabel: 'Volume des Sons', bgmLabel: 'Volume de la Musique', back: 'Retour',
+        satiety: 'Satiété (danger > 95%)', dnaPoints: 'Points ADN', livingCells: 'Cellules vivantes',
+        readyDivide: '✨ Prête à se diviser ! Appuyez sur [H]', hintMove: 'nager', hintEat: 'manger', hintExcrete: 'excréter', hintDash: 'élan',
+        hintDiv: 'division (65%)', nameTitle: 'Nommez votre espèce primaire',
+        nameSub: 'Vous êtes la première cellule vivante de cet océan primordial.', startLife: 'Commencer la vie',
+        divReadyTitle: 'Cellule prête à se diviser', divReadySub: 'Muter vers une nouvelle espèce ou se diviser en deux copies ?',
+        evolveBtn: '🧬 Évoluer', cloneBtn: 'Division simple (×2)',
+        evoMenuTitle: 'Choisissez une mutation évolutive', evoMenuSub: '1 trait par division. La cellule fille conserve l’ancienne espèce.',
+        ownedLabel: 'Traits actuels (retirer rembourse 50% ADN) :', cancelEvo: 'Quitter et diviser en 2 copies',
+        cellDied: 'Cellule morte', restart: 'Recommencer', newSpeciesTitle: 'Nouvelle espèce évolutive !',
+        newSpeciesSub: 'Nommez votre nouvelle espèce :', continueEvo: 'Continuer l’évolution',
+        removeBtn: 'Retirer', deathBurst: 'Rupture osmotique due à la suralimentation !', deathStarve: 'La cellule est morte de faim.',
+        deathEaten: 'Vous avez été englouti par une bactérie prédatrice !'
+      }
+    };
+    const MUT_I18N = {
+      en: {
+        cats: { 'Питание': 'Diet', 'Движение': 'Locomotion', 'Размер/Форма': 'Size / Shape', 'Защита': 'Defense', 'Метаболизм': 'Metabolism' },
+        dietPred: '🦷 Predator (press [E] to engulf cells)',
+        dietAuto: '🌿 Autotroph + Forager',
+        dietOrg: '🔵 Organic Forager',
+        m: {
+          predator_jaws: ['Lytic Enzymes', 'Predation: press [E] to engulf smaller bacteria!'],
+          engulf_acid: ['Acidic Vacuole', '+50% satiety and DNA gained from engulfing bacteria.'],
+          chlorophyll: ['Chlorophyll (Photosynthesis)', 'Emerald pigment: passively restores satiety from light.'],
+          chemosynth: ['Sulfur Chemosynthesis', 'Autotrophic feeding: generates energy from water minerals.'],
+          filter_feeder: ['Filter Feeder', '+55% food absorption radius around the cell.'],
+          scavenger: ['Saprotrophic Scavenger', 'Any absorbed organic matter gives +40% more satiety.'],
+          mixotroph: ['Mixotrophy', 'Combines autotrophic energy synthesis with wider food capture.'],
+          flagella2: ['Dual Flagella', '+30% swimming speed via a second flagellum.'],
+          peritrich: ['Peritrichous (4 Flagella)', '+55% top speed and instant acceleration.'],
+          cilia_coat: ['Ciliary Coat', '+35% maneuverability, turning, and food capture.'],
+          jet_slime: ['Slime-Jet Propulsion', 'Unlocks a powerful jet dash on [Space]!'],
+          gliding: ['Mucilage Gliding', 'Reduces water drag: cell glides further on inertia.'],
+          chemotaxis: ['Chemotaxis Navigation', '+45% food capture range and glowing sensor.'],
+          corkscrew: ['Corkscrew Propulsion', 'Helical movement: +40% speed with lower energy cost.'],
+          nanobacteria: ['Nanobacterium', 'Shrinks size by 30%: -35% energy drain, higher agility.'],
+          giant_cell: ['Giant Cell', '+45% size, 165% satiety cap, easier to engulf smaller cells.'],
+          titan_macrom: ['Titan Megacapsule', '+75% size and 210% satiety cap — a dominant giant!'],
+          coccus: ['Spherical Coccus', 'Round shape reduces baseline hunger by 25%.'],
+          vibrio: ['Curved Vibrio', 'Streamlined crescent shape boosts swimming by 25%.'],
+          filament: ['Elongated Filament', 'Long segmented body increases food reach (+40%).'],
+          spirilla: ['Wavy Spirillum', 'Curved spiral combines speed (+30%) and energy saving.'],
+          thick_wall: ['Peptidoglycan Wall', 'Thick wall raises rupture limit to 140% & blocks predators.'],
+          chitin_spikes: ['Chitinous Spikes', 'Sharp spikes prevent being eaten and boost reach (+30%).'],
+          toxin_shield: ['Toxic Slime', 'Toxic aura deters predators and passively generates DNA.'],
+          carotenoids: ['Carotenoid Shield', 'Crimson pigment lowers satiety drain by 30%.'],
+          endospore: ['Endospore Dormancy', 'Below 20% satiety, energy drain drops near zero!'],
+          mitochondria: ['Active DNA Synthesis', '+50% DNA gain rate from time and food.'],
+          hyper_ribosome: ['Hyper-Ribosomes', 'Doubles DNA gain (+100%) and boosts metabolism.'],
+          osmoreg: ['Osmoregulation', 'Lowers overeating rupture risk: +45% satiety cap.'],
+          thermophile: ['Thermophilic Enzyme', '+25% speed, +25% DNA gain, and fiery golden color.']
+        }
+      }
+    };
+
+    const config = { lang: 'ru', gfx: 3, sfxVol: 0.75, bgmVol: 0.80 };
+
+    function t(key) {
+      return (I18N[config.lang] && I18N[config.lang][key]) || I18N.ru[key] || key;
+    }
+
+    function applyTranslations() {
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        el.textContent = t(el.getAttribute('data-i18n'));
+      });
+      document.getElementById('gfxValText').textContent = t('gfxLevels').at(config.gfx);
+    }
+
+    // Плейлист из 4 процедурных треков, сменяющих друг друга по завершении
+    const TRACKS = Array.of(
+      { name: 'Primordial Drift', tempo: 820, steps: 32, wave: 'sine', bass: Array.of(73.42, 87.31, 65.41, 82.41), scale: Array.of(146.83, 174.61, 220.00, 261.63, 293.66, 329.63, 392.00, 440.00) },
+      { name: 'Deep Trench', tempo: 950, steps: 28, wave: 'triangle', bass: Array.of(55.00, 65.41, 49.00, 61.74), scale: Array.of(110.00, 130.81, 164.81, 196.00, 220.00, 261.63, 329.63) },
+      { name: 'Cellular Waltz', tempo: 680, steps: 36, wave: 'sine', bass: Array.of(82.41, 98.00, 73.42, 92.50), scale: Array.of(164.81, 196.00, 246.94, 293.66, 329.63, 392.00, 493.88, 587.33) },
+      { name: 'Bioluminescence', tempo: 750, steps: 32, wave: 'sine', bass: Array.of(65.41, 73.42, 87.31, 98.00), scale: Array.of(196.00, 220.00, 261.63, 329.63, 392.00, 440.00, 523.25, 659.25) }
+    );
+
+    const SoundEngine = {
+      ctx: null, bgmGain: null, sfxGain: null, isPlayingBgm: false, stepIdx: 0, trackIdx: 0,
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+          this.bgmGain = this.ctx.createGain();
+          this.sfxGain = this.ctx.createGain();
+          this.bgmGain.gain.value = config.bgmVol;
+          this.sfxGain.gain.value = config.sfxVol;
+          this.bgmGain.connect(this.ctx.destination);
+          this.sfxGain.connect(this.ctx.destination);
+        }
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+      },
+
+      updateVolumes() {
+        if (this.bgmGain) this.bgmGain.gain.setTargetAtTime(config.bgmVol, this.ctx.currentTime, 0.05);
+        if (this.sfxGain) this.sfxGain.gain.setTargetAtTime(config.sfxVol, this.ctx.currentTime, 0.05);
+      },
+
+      startBgm() {
+        this.init();
+        if (this.isPlayingBgm) return;
+        this.isPlayingBgm = true;
+
+        const playStep = () => {
+          if (!this.isPlayingBgm) return;
+          const trk = TRACKS.at(this.trackIdx);
+          const badge = document.getElementById('hudTrackBadge');
+          if (badge) badge.textContent = `♪ ${trk.name}`;
+
+          const now = this.ctx.currentTime;
+          if (this.stepIdx % 4 === 0) {
+            const bFreq = trk.bass.at((this.stepIdx / 4) % trk.bass.length);
+            const osc = this.ctx.createOscillator();
+            const filter = this.ctx.createBiquadFilter();
+            const env = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(bFreq, now);
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(280, now);
+            env.gain.setValueAtTime(0.001, now);
+            env.gain.linearRampToValueAtTime(0.45, now + 0.7);
+            env.gain.exponentialRampToValueAtTime(0.001, now + 3.2);
+            osc.connect(filter); filter.connect(env); env.connect(this.bgmGain);
+            osc.start(now); osc.stop(now + 3.3);
+          }
+          if (Math.random() < 0.8) {
+            const freq = trk.scale.at(Math.floor(Math.random() * trk.scale.length));
+            const osc = this.ctx.createOscillator();
+            const env = this.ctx.createGain();
+            osc.type = trk.wave;
+            osc.frequency.setValueAtTime(freq, now);
+            env.gain.setValueAtTime(0.0001, now);
+            env.gain.linearRampToValueAtTime(0.24, now + 0.08);
+            env.gain.exponentialRampToValueAtTime(0.0001, now + 2.0);
+            osc.connect(env); env.connect(this.bgmGain);
+            osc.start(now); osc.stop(now + 2.1);
+          }
+
+          this.stepIdx++;
+          // Когда текущий трек завершил свой цикл шагов, переключаемся на следующий трек
+          if (this.stepIdx >= trk.steps) {
+            this.stepIdx = 0;
+            this.trackIdx = (this.trackIdx + 1) % TRACKS.length;
+          }
+          setTimeout(playStep, trk.tempo);
+        };
+        playStep();
+      },
+
+      playTone(type, f1, f2, dur, vol = 0.25, delay = 0) {
+        this.init();
+        if (config.sfxVol <= 0) return;
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const env = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(f1, now);
+        if (f2) osc.frequency.exponentialRampToValueAtTime(f2, now + dur);
+        env.gain.setValueAtTime(vol, now);
+        env.gain.exponentialRampToValueAtTime(0.001, now + dur + 0.01);
+        osc.connect(env); env.connect(this.sfxGain);
+        osc.start(now); osc.stop(now + dur + 0.02);
+      },
+
+      playClick() { this.playTone('sine', 520, 780, 0.06, 0.18); },
+      playEat(shift = 0) { const b = 310 + shift + Math.random() * 70; this.playTone('sine', b, b * 1.85, 0.12, 0.28); },
+      playExcrete() { this.playTone('triangle', 180, 95, 0.16, 0.3); },
+      playPredatorBite() { this.playTone('sawtooth', 190, 70, 0.18, 0.35); },
+      playDash() { this.playTone('triangle', 240, 480, 0.14, 0.22); },
+      playDivide() { this.playTone('triangle', 280, 190, 0.14, 0.3, 0); this.playTone('triangle', 370, 490, 0.15, 0.3, 0.11); },
+      playEvolve() { Array.of(329.63, 440, 523.25, 659.25).forEach((f, i) => this.playTone('sine', f, null, 0.55, 0.22, i * 0.06)); },
+      playSwimPulse() { this.playTone('sine', 110 + Math.random() * 25, 65, 0.09, 0.06); },
+      playDeath() { this.playTone('sawtooth', 220, 48, 0.45, 0.35); }
+    };
+    let returnToMenuAfterSettings = true;
+
+    document.getElementById('btnMenuPlay').onclick = () => {
+      SoundEngine.playClick(); SoundEngine.startBgm();
+      document.getElementById('mainMenuModal').classList.add('hidden');
+      document.getElementById('nameModal').classList.remove('hidden');
+      document.getElementById('speciesInput').focus();
+    };
+    document.getElementById('btnMenuSettings').onclick = () => {
+      SoundEngine.playClick(); SoundEngine.startBgm();
+      returnToMenuAfterSettings = true;
+      document.getElementById('mainMenuModal').classList.add('hidden');
+      document.getElementById('settingsModal').classList.remove('hidden');
+    };
+    document.getElementById('btnInGameSettings').onclick = () => {
+      SoundEngine.playClick(); returnToMenuAfterSettings = false; paused = true;
+      document.getElementById('settingsModal').classList.remove('hidden');
+    };
+    document.getElementById('btnCloseSettings').onclick = () => {
+      SoundEngine.playClick();
+      document.getElementById('settingsModal').classList.add('hidden');
+      if (returnToMenuAfterSettings) document.getElementById('mainMenuModal').classList.remove('hidden');
+      else paused = false;
+    };
+    document.getElementById('langSelect').onchange = e => { config.lang = e.target.value; applyTranslations(); SoundEngine.playClick(); };
+    document.getElementById('gfxSlider').oninput = e => { config.gfx = parseInt(e.target.value, 10); applyTranslations(); resizeCanvas(); };
+    document.getElementById('sfxSlider').oninput = e => { config.sfxVol = parseInt(e.target.value, 10) / 100; document.getElementById('sfxValText').textContent = e.target.value + '%'; SoundEngine.updateVolumes(); };
+    document.getElementById('bgmSlider').oninput = e => { config.bgmVol = parseInt(e.target.value, 10) / 100; document.getElementById('bgmValText').textContent = e.target.value + '%'; SoundEngine.updateVolumes(); };
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function resizeCanvas() {
+      const dprMap = Array.of(0.55, 0.8, 1.0, Math.min(window.devicePixelRatio || 1, 2));
+      const scale = dprMap.at(config.gfx);
+      canvas.width = Math.floor(window.innerWidth * scale);
+      canvas.height = Math.floor(window.innerHeight * scale);
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    const MUTATIONS = Array.of(
+      { id: 'predator_jaws', cat: 'Питание', name: 'Литические ферменты', cost: 22, desc: 'Хищничество: позволяет на [E] поглощать более мелких бактерий!', mod: { predator: true, jaws: true, baseHue: 350 } },
+      { id: 'engulf_acid', cat: 'Питание', name: 'Кислотная вакуоль', cost: 28, desc: '+50% сытости и ДНК при поглощении других бактерий.', mod: { predator: true, preyMult: 1.5, hueShift: -20 } },
+      { id: 'chlorophyll', cat: 'Питание', name: 'Хлорофилл (Фотосинтез)', cost: 24, desc: 'Изумрудный пигмент: постоянно восполняет сытость от света.', mod: { photo: 1.15, baseHue: 142 } },
+      { id: 'chemosynth', cat: 'Питание', name: 'Хемосинтез серы', cost: 20, desc: 'Автотрофное питание: вырабатывает энергию из минералов воды.', mod: { photo: 0.85, baseHue: 52 } },
+      { id: 'filter_feeder', cat: 'Питание', name: 'Фильтратор', cost: 16, desc: '+55% к радиусу всасывания частиц еды вокруг клетки.', mod: { eatRange: 1.55, cilia: true } },
+      { id: 'scavenger', cat: 'Питание', name: 'Падальщик-сапротроф', cost: 18, desc: 'Любая съеденная органика даёт на +40% больше сытости.', mod: { foodMult: 1.4, hueShift: 30 } },
+      { id: 'mixotroph', cat: 'Питание', name: 'Миксотрофия', cost: 26, desc: 'Сочетает автотрофный синтез энергии и ускоренный захват пищи.', mod: { photo: 0.7, eatRange: 1.3, glow: true } },
+
+      { id: 'flagella2', cat: 'Движение', name: 'Двойной жгутик', cost: 14, desc: '+30% к скорости плавания за счёт двух жгутиков.', mod: { speed: 1.3, flagella: 2 } },
+      { id: 'peritrich', cat: 'Движение', name: 'Перитрихий (4 жгутика)', cost: 22, desc: '+55% к максимальной скорости и мгновенному разгону.', mod: { speed: 1.55, flagella: 4 } },
+      { id: 'cilia_coat', cat: 'Движение', name: 'Ресничный покров', cost: 16, desc: '+35% к манёвренности, поворотам и захвату еды.', mod: { speed: 1.2, eatRange: 1.25, cilia: true } },
+      { id: 'jet_slime', cat: 'Движение', name: 'Реактивный выброс слизи', cost: 20, desc: 'Открывает мощный реактивный рывок на клавишу [Space]!', mod: { dash: true, hueShift: 180 } },
+      { id: 'gliding', cat: 'Движение', name: 'Слизистое скольжение', cost: 15, desc: 'Снижает трение в воде: клетка дольше скользит по инерции.', mod: { glide: true, speed: 1.18 } },
+      { id: 'chemotaxis', cat: 'Движение', name: 'Хемотаксис-навигация', cost: 19, desc: '+45% к дальности захвата пищи и светящийся сенсор.', mod: { eatRange: 1.45, glow: true, hueShift: 40 } },
+      { id: 'corkscrew', cat: 'Движение', name: 'Штопорное ввинчивание', cost: 24, desc: 'Спиральное движение: +40% скорости без лишних затрат энергии.', mod: { speed: 1.4, drain: 0.9, shape: 'spirilla' } },
+
+      { id: 'nanobacteria', cat: 'Размер/Форма', name: 'Нано-бактерия', cost: 18, desc: 'Уменьшает размер на 30%: расход энергии ниже на 35%, выше юркость.', mod: { sizeMult: 0.72, drain: 0.65, speed: 1.22 } },
+      { id: 'giant_cell', cat: 'Размер/Форма', name: 'Гигантская клетка', cost: 25, desc: '+45% к размеру, вместимость сытости 165%, легче поглощать мелких.', mod: { sizeMult: 1.45, maxFood: 165 } },
+      { id: 'titan_macrom', cat: 'Размер/Форма', name: 'Мега-капсула Титан', cost: 34, desc: '+75% к размеру и 210% запаса сытости — доминирующий гигант!', mod: { sizeMult: 1.75, maxFood: 210, thickWall: true } },
+      { id: 'coccus', cat: 'Размер/Форма', name: 'Шаровидный кокк', cost: 15, desc: 'Округлая форма снижает базовый голод на 25%.', mod: { shape: 'coccus', drain: 0.75, hueShift: -35 } },
+      { id: 'vibrio', cat: 'Размер/Форма', name: 'Изогнутый вибрион', cost: 17, desc: 'Обтекаемая форма полумесяца ускоряет плавание на 25%.', mod: { shape: 'vibrio', speed: 1.25, hueShift: 55 } },
+      { id: 'filament', cat: 'Размер/Форма', name: 'Вытянутая нить', cost: 21, desc: 'Длинное сегментированное тело увеличивает охват еды (+40%).', mod: { shape: 'filament', eatRange: 1.4, sizeMult: 1.2 } },
+      { id: 'spirilla', cat: 'Размер/Форма', name: 'Волнистая спирилла', cost: 23, desc: 'Изогнутая спираль сочетает скорость (+30%) и экономию энергии.', mod: { shape: 'spirilla', speed: 1.3, drain: 0.85, hueShift: 95 } },
+
+      { id: 'thick_wall', cat: 'Защита', name: 'Пептидогликановая стена', cost: 18, desc: 'Толстая оболочка повышает предел разрыва до 140% и защищает от хищников.', mod: { maxFood: 140, thickWall: true, armor: true } },
+      { id: 'chitin_spikes', cat: 'Защита', name: 'Хитиновые шипы', cost: 22, desc: 'Острые шипы не дают хищникам съесть вас и увеличивают захват (+30%).', mod: { spikes: true, armor: true, eatRange: 1.3, hueShift: 135 } },
+      { id: 'toxin_shield', cat: 'Защита', name: 'Токсичная слизь', cost: 26, desc: 'Ядовитая аура отпугивает хищников и медленно генерирует ДНК.', mod: { armor: true, glow: true, dnaMult: 1.25, baseHue: 295 } },
+      { id: 'carotenoids', cat: 'Защита', name: 'Каротиноидная защита', cost: 19, desc: 'Малиновый пигмент снижает расход сытости на 30%.', mod: { drain: 0.7, baseHue: 325 } },
+      { id: 'endospore', cat: 'Защита', name: 'Анабиоз эндоспоры', cost: 28, desc: 'При сытости ниже 20% расход энергии падает почти до нуля!', mod: { spore: true, thickWall: true } },
+      { id: 'mitochondria', cat: 'Метаболизм', name: 'Активный синтез ДНК', cost: 24, desc: '+50% к скорости накопления очков ДНК от времени и пищи.', mod: { dnaMult: 1.5, hueShift: -45 } },
+      { id: 'hyper_ribosome', cat: 'Метаболизм', name: 'Гипер-рибосомы', cost: 30, desc: 'Удваивает прирост очков ДНК (+100%) и ускоряет метаболизм.', mod: { dnaMult: 2.0, glow: true } },
+      { id: 'osmoreg', cat: 'Метаболизм', name: 'Осморегуляция', cost: 21, desc: 'Снижает риск разрыва от переедания: лимит сытости +45%.', mod: { maxFood: 145 } },
+      { id: 'thermophile', cat: 'Метаболизм', name: 'Термофильный фермент', cost: 25, desc: '+25% к скорости, +25% к ДНК и золотисто-огненный окрас.', mod: { speed: 1.25, dnaMult: 1.25, baseHue: 28 } }
+    );
+    let inGame = false;
+    let paused = true;
+    let gameOver = false;
+    let currentOffer = Array.of();
+    let lastOfferIds = Array.of();
+    let swimSoundTimer = 0;
+    let dashCooldown = 0;
+
+    const keys = {};
+    window.addEventListener('keydown', e => {
+      const k = e.key.toLowerCase();
+      keys[k] = true;
+      if (inGame && !paused && !gameOver) {
+        if (k === 'h' || k === 'р') tryOpenDivide();
+        if (k === 't' || k === 'е') tryExcrete();
+        if (e.code === 'Space') tryDash();
+      }
+    });
+    window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+    function computePhenotype(traits) {
+      const p = {
+        speed: 175, eatRange: 38, maxFood: 100, drain: 2.0, dnaMult: 1.0, photo: 0,
+        foodMult: 1.0, preyMult: 1.0, sizeMult: 1.0,
+        predator: false, jaws: false, dash: false, glide: false, armor: false, spore: false,
+        shape: 'bacillus', flagella: 1, cilia: false, thickWall: false, spikes: false, glow: false, hue: 202
+      };
+      for (const tid of traits) {
+        const m = MUTATIONS.find(x => x.id === tid);
+        if (!m) continue;
+        const mod = m.mod;
+        if (mod.speed) p.speed *= mod.speed;
+        if (mod.eatRange) p.eatRange *= mod.eatRange;
+        if (mod.maxFood) p.maxFood = Math.max(p.maxFood, mod.maxFood);
+        if (mod.drain) p.drain *= mod.drain;
+        if (mod.dnaMult) p.dnaMult *= mod.dnaMult;
+        if (mod.photo) p.photo += mod.photo;
+        if (mod.foodMult) p.foodMult *= mod.foodMult;
+        if (mod.preyMult) p.preyMult *= mod.preyMult;
+        if (mod.sizeMult) p.sizeMult *= mod.sizeMult;
+        if (mod.predator) p.predator = true;
+        if (mod.jaws) p.jaws = true;
+        if (mod.dash) p.dash = true;
+        if (mod.glide) p.glide = true;
+        if (mod.armor) p.armor = true;
+        if (mod.spore) p.spore = true;
+        if (mod.shape) p.shape = mod.shape;
+        if (mod.flagella) p.flagella = Math.max(p.flagella, mod.flagella);
+        if (mod.cilia) p.cilia = true;
+        if (mod.thickWall) p.thickWall = true;
+        if (mod.spikes) p.spikes = true;
+        if (mod.glow) p.glow = true;
+        if (mod.baseHue !== undefined) p.hue = mod.baseHue;
+        if (mod.hueShift) p.hue = (p.hue + mod.hueShift + 360) % 360;
+      }
+      p.eatRange *= Math.sqrt(p.sizeMult);
+      return p;
+    }
+
+    function drawBacterium(c, b, isPreview = false) {
+      const ph = computePhenotype(b.traits);
+      const baseScale = isPreview ? 1.05 : (0.88 + (b.food / ph.maxFood) * 0.25);
+      const scale = baseScale * (isPreview ? Math.min(1.35, Math.max(0.75, ph.sizeMult)) : ph.sizeMult);
+      const gfx = config.gfx;
+      const moveSpeed = isPreview ? 60 : Math.hypot(b.vx || 0, b.vy || 0);
+      const waveRate = 6 + moveSpeed * 0.08;
+
+      c.save();
+      c.translate(b.x, b.y);
+
+      if (!isPreview) {
+        c.font = b.isPlayer ? 'bold 12px sans-serif' : '11px sans-serif';
+        c.fillStyle = ph.predator ? '#ff7675' : (b.isPlayer ? '#ffffff' : 'rgba(226, 236, 245, 0.85)');
+        c.textAlign = 'center';
+        c.fillText(b.species, 0, -24 * scale);
+
+        if (b.isPlayer && gfx >= 1) {
+          c.beginPath();
+          c.arc(0, 0, ph.eatRange, 0, Math.PI * 2);
+          c.strokeStyle = ph.predator ? 'rgba(231, 76, 60, 0.25)' : 'rgba(255, 255, 255, 0.14)';
+          c.setLineDash(Array.of(4, 4));
+          c.stroke();
+          c.setLineDash(Array.of());
+        }
+      }
+
+      c.rotate(b.angle);
+      c.scale(scale, scale);
+
+      // Прогресс анимации деления (0 = нет, 0..1 = вытягивание и перетяжка)
+      const divP = b.dividing || 0;
+      const stretchX = 1.0 + Math.sin(divP * Math.PI) * 0.45;
+      const pinchY = 1.0 - Math.sin(divP * Math.PI) * 0.38;
+      c.scale(stretchX, 1.0);
+
+      const len = ph.shape === 'coccus' ? 6 : (ph.shape === 'filament' ? 28 : 16);
+      const rad = ph.shape === 'coccus' ? 12 : (ph.shape === 'filament' ? 7.5 : 10);
+
+      if (gfx >= 2 && (ph.glow || b.isPlayer)) {
+        c.shadowColor = `hsla(${ph.hue}, 90%, 60%, 0.55)`;
+        c.shadowBlur = gfx === 3 ? 16 : 8;
+      }
+
+      // Живая бегущая волна жгутиков (зависит от скорости плавания)
+      if (gfx >= 1 || isPreview) {
+        c.strokeStyle = 'rgba(235, 245, 255, 0.85)';
+        c.lineWidth = 1.5;
+        const segs = gfx === 3 ? 18 : 9;
+        for (let f = 0; f < ph.flagella; f++) {
+          const spread = ph.flagella === 1 ? 0 : ((f / (ph.flagella - 1)) - 0.5) * 9;
+          c.beginPath();
+          c.moveTo(-len - rad + 2, spread);
+          for (let s = 1; s <= segs; s++) {
+            const frac = s / segs;
+            const stepX = 26 * frac;
+            const amp = (1.5 + frac * 3.8) * (0.6 + Math.min(1.2, moveSpeed / 120));
+            const wy = spread + Math.sin(b.phase * waveRate - frac * 7.5 + f * 1.4) * amp;
+            c.lineTo(-len - rad - stepX, wy);
+          }
+          c.stroke();
+        }
+      }
+
+      // Синхронное волновое гребное движение ресничек и шипов
+      if ((ph.cilia || ph.spikes) && (gfx >= 1 || isPreview)) {
+        const count = ph.spikes ? 10 : 16;
+        c.strokeStyle = ph.spikes ? '#ff7675' : `hsla(${ph.hue}, 85%, 78%, 0.85)`;
+        c.lineWidth = ph.spikes ? 2.2 : 1.1;
+        for (let i = 0; i < count; i++) {
+          const a = (i / count) * Math.PI * 2;
+          const strokeWave = ph.spikes ? 0 : Math.sin(b.phase * waveRate * 0.9 + i * 0.8) * 0.35;
+          const bx = Math.cos(a) * (len + rad * 0.8);
+          const by = Math.sin(a) * rad;
+          const ext = ph.spikes ? 6.5 : 4.5;
+          c.beginPath();
+          c.moveTo(bx, by);
+          c.lineTo(bx + Math.cos(a + strokeWave) * ext, by + Math.sin(a + strokeWave) * ext);
+          c.stroke();
+        }
+      }
+
+      // Тело клетки (с плавной перетяжкой посередине во время деления)
+      c.beginPath();
+      if (divP > 0.02) {
+        const waist = rad * pinchY;
+        c.moveTo(-len, -rad);
+        c.quadraticCurveTo(0, -waist, len, -rad);
+        c.arc(len, 0, rad, -Math.PI / 2, Math.PI / 2);
+        c.quadraticCurveTo(0, waist, -len, rad);
+        c.arc(-len, 0, rad, Math.PI / 2, -Math.PI / 2);
+      } else if (ph.shape === 'vibrio' && gfx >= 1) {
+        c.moveTo(-len, -rad * 0.4);
+        c.quadraticCurveTo(0, -rad * 1.4, len, -rad * 0.3);
+        c.arc(len, rad * 0.2, rad * 0.75, -Math.PI / 2, Math.PI / 2);
+        c.quadraticCurveTo(0, -rad * 0.2, -len, rad * 0.8);
+        c.arc(-len, rad * 0.2, rad * 0.75, Math.PI / 2, -Math.PI / 2);
+      } else if (ph.shape === 'spirilla' && gfx >= 1) {
+        for (let x = -len - 4; x <= len + 4; x += 3) {
+          const y = Math.sin(x * 0.25 + b.phase * 3) * 4.5 - rad * 0.7;
+          if (x === -len - 4) c.moveTo(x, y); else c.lineTo(x, y);
+        }
+        for (let x = len + 4; x >= -len - 4; x -= 3) {
+          const y = Math.sin(x * 0.25 + b.phase * 3) * 4.5 + rad * 0.7;
+          c.lineTo(x, y);
+        }
+        c.closePath();
+      } else {
+        c.roundRect(-len - rad, -rad, (len + rad) * 2, rad * 2, rad);
+      }
+
+      c.fillStyle = `hsla(${ph.hue}, 72%, 38%, 0.92)`;
+      c.fill();
+      c.shadowBlur = 0;
+      c.lineWidth = ph.thickWall ? 3.5 : 2;
+      c.strokeStyle = `hsl(${ph.hue}, 88%, 68%)`;
+      c.stroke();
+
+      if (ph.jaws) {
+        c.strokeStyle = '#ff4757';
+        c.lineWidth = 2.2;
+        c.beginPath();
+        c.moveTo(len + rad - 1, -4); c.lineTo(len + rad + 6, -1.5);
+        c.moveTo(len + rad - 1, 4); c.lineTo(len + rad + 6, 1.5);
+        c.stroke();
+      }
+
+      // Спираль нуклеоида (расходится на две при делении)
+      if (gfx >= 1 || isPreview) {
+        c.beginPath();
+        c.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+        c.lineWidth = 1.4;
+        for (let x = -len * 0.75; x <= len * 0.75; x += 2.5) {
+          const y = Math.sin(x * 0.45 + b.phase * 2) * 3.0;
+          if (x === -len * 0.75) c.moveTo(x, y); else c.lineTo(x, y);
+        }
+        c.stroke();
+      }
+
+      c.restore();
+    }
+    const player = {
+      isPlayer: true,
+      species: 'Профимис',
+      x: window.innerWidth / 2,
+      y: window.innerHeight / 2,
+      vx: 0, vy: 0,
+      angle: 0,
+      food: 45,
+      dna: 20,
+      traits: Array.of(),
+      phase: 0,
+      dividing: 0,
+      pendingChild: null
+    };
+
+    const bacteria = Array.of(player);
+    const foods = Array.of();
+    const wastes = Array.of(); // Частицы кала/отходов (постепенно растворяются, не еда)
+    let excreteCooldown = 0;
+
+    function spawnFood(count = 1) {
+      for (let i = 0; i < count; i++) {
+        foods.push({
+          x: 40 + Math.random() * (window.innerWidth - 80),
+          y: 40 + Math.random() * (window.innerHeight - 80),
+          val: Math.random() < 0.25 ? 16 : 9,
+          r: Math.random() < 0.25 ? 5.5 : 3.5,
+          color: Math.random() < 0.25 ? '#f1c40f' : '#5dade2'
+        });
+      }
+    }
+    spawnFood(65);
+
+    // Экстренный сброс веса на клавишу [T]
+    function tryExcrete() {
+      if (excreteCooldown > 0 || player.food <= 18) return;
+      excreteCooldown = 0.65;
+      SoundEngine.playExcrete();
+      const ph = computePhenotype(player.traits);
+      const dropAmount = Math.min(player.food - 10, ph.maxFood * 0.18);
+      player.food -= dropAmount;
+
+      const backAngle = player.angle + Math.PI;
+      const dist = 20 * ph.sizeMult;
+      wastes.push({
+        x: player.x + Math.cos(backAngle) * dist,
+        y: player.y + Math.sin(backAngle) * dist,
+        vx: Math.cos(backAngle) * 42 + (Math.random() - 0.5) * 14,
+        vy: Math.sin(backAngle) * 42 + (Math.random() - 0.5) * 14,
+        r: 4.5 * Math.sqrt(ph.sizeMult),
+        life: 6.0,
+        maxLife: 6.0
+      });
+    }
+
+    function rollThreeNewMutations() {
+      const available = MUTATIONS.filter(m => !player.traits.includes(m.id) && !lastOfferIds.includes(m.id));
+      const pool = available.length >= 3 ? available : MUTATIONS.filter(m => !player.traits.includes(m.id));
+      const shuffled = Array.from(pool).sort(() => Math.random() - 0.5);
+      currentOffer = shuffled.slice(0, 3);
+      lastOfferIds = currentOffer.map(m => m.id);
+    }
+
+    function createClone(parent, overrideSpecies = null, overrideTraits = null) {
+      const offset = 26;
+      const perp = parent.angle + Math.PI / 2;
+      return {
+        isPlayer: false,
+        species: overrideSpecies || parent.species,
+        x: parent.x + Math.cos(perp) * offset,
+        y: parent.y + Math.sin(perp) * offset,
+        vx: Math.cos(perp) * 45,
+        vy: Math.sin(perp) * 45,
+        angle: parent.angle + (Math.random() - 0.5) * 0.5,
+        food: parent.food * 0.5,
+        dna: 0,
+        traits: Array.from(overrideTraits || parent.traits),
+        phase: Math.random() * 10,
+        dividing: 0,
+        pendingChild: null
+      };
+    }
+
+    function startDivisionAnimation(cell, childSpecies = null, childTraits = null) {
+      if (cell.dividing > 0) return;
+      SoundEngine.playDivide();
+      cell.dividing = 0.01;
+      cell.pendingChild = {
+        species: childSpecies || cell.species,
+        traits: Array.from(childTraits || cell.traits)
+      };
+    }
+
+    function tryDash() {
+      const ph = computePhenotype(player.traits);
+      if (!ph.dash || dashCooldown > 0) return;
+      dashCooldown = 1.6;
+      SoundEngine.playDash();
+      player.vx += Math.cos(player.angle) * 420;
+      player.vy += Math.sin(player.angle) * 420;
+      player.food = Math.max(5, player.food - 2.5);
+    }
+
+    function tryOpenDivide() {
+      const ph = computePhenotype(player.traits);
+      if ((player.food / ph.maxFood) < 0.65 || player.dividing > 0) return;
+      SoundEngine.playClick();
+      paused = true;
+      document.getElementById('dividePromptModal').classList.remove('hidden');
+    }
+
+    function performSimpleDivision() {
+      startDivisionAnimation(player, player.species, player.traits);
+      document.getElementById('dividePromptModal').classList.add('hidden');
+      document.getElementById('evoModal').classList.add('hidden');
+      paused = false;
+    }
+
+    function openEvolutionMenu() {
+      SoundEngine.playClick();
+      document.getElementById('dividePromptModal').classList.add('hidden');
+      document.getElementById('evoModal').classList.remove('hidden');
+      document.getElementById('evoDnaVal').textContent = Math.floor(player.dna);
+
+      if (currentOffer.length === 0) rollThreeNewMutations();
+
+      const pack = config.lang === 'ru' ? null : MUT_I18N.en;
+      const container = document.getElementById('evoCardsContainer');
+      container.innerHTML = '';
+
+      currentOffer.forEach(mut => {
+        const card = document.createElement('div');
+        card.className = 'evo-card';
+
+        const prevCanvas = document.createElement('canvas');
+        prevCanvas.width = 116; prevCanvas.height = 78;
+        drawBacterium(prevCanvas.getContext('2d'), {
+          x: 58, y: 39, angle: 0, food: 50,
+          traits: Array.from(player.traits).concat(mut.id), phase: 1.2
+        }, true);
+
+        const tr = pack && pack.m[mut.id];
+        const mCat = (pack && pack.cats[mut.cat]) || mut.cat;
+        const mName = tr ? tr.at(0) : mut.name;
+        const mDesc = tr ? tr.at(1) : mut.desc;
+
+        const canAfford = player.dna >= mut.cost;
+        card.innerHTML = `<div class="evo-cat">${mCat}</div><div class="evo-name">${mName}</div><div class="evo-desc">${mDesc}</div>`;
+        card.insertBefore(prevCanvas, card.children.item(1));
+
+        const btn = document.createElement('button');
+        btn.className = 'btn btn-success';
+        btn.disabled = !canAfford;
+        btn.textContent = `${t('evolveBtn')} (${mut.cost} DNA)`;
+        btn.onclick = () => selectMutation(mut);
+        card.appendChild(btn);
+
+        container.appendChild(card);
+      });
+
+      const ownedSec = document.getElementById('ownedTraitsSection');
+      const ownedList = document.getElementById('ownedTraitsList');
+      ownedList.innerHTML = '';
+      if (player.traits.length > 0) {
+        ownedSec.style.display = 'block';
+        player.traits.forEach(tid => {
+          const m = MUTATIONS.find(x => x.id === tid);
+          if (!m) return;
+          const tr = pack && pack.m[m.id];
+          const mName = tr ? tr.at(0) : m.name;
+          const refund = Math.floor(m.cost * 0.5);
+          const chip = document.createElement('div');
+          chip.className = 'trait-chip';
+          chip.innerHTML = `<span>${mName}</span>`;
+          const delBtn = document.createElement('button');
+          delBtn.className = 'btn btn-danger';
+          delBtn.textContent = `${t('removeBtn')} (+${refund})`;
+          delBtn.onclick = () => {
+            SoundEngine.playClick();
+            player.traits = player.traits.filter(x => x !== tid);
+            player.dna += refund;
+            openEvolutionMenu();
+          };
+          chip.appendChild(delBtn);
+          ownedList.appendChild(chip);
+        });
+      } else {
+        ownedSec.style.display = 'none';
+      }
+    }
+    function selectMutation(mut) {
+      SoundEngine.playEvolve();
+      // Запускаем плавную анимацию деления, сохраняя старый вид для дочерней клетки
+      startDivisionAnimation(player, player.species, player.traits);
+      player.dna -= mut.cost;
+      player.traits.push(mut.id);
+      rollThreeNewMutations();
+
+      document.getElementById('evoModal').classList.add('hidden');
+      document.getElementById('nameModalTitle').textContent = t('newSpeciesTitle');
+      document.getElementById('nameModalSub').textContent = t('newSpeciesSub');
+      document.getElementById('speciesInput').value = '';
+      document.getElementById('confirmNameBtn').textContent = t('continueEvo');
+      document.getElementById('nameModal').classList.remove('hidden');
+      document.getElementById('speciesInput').focus();
+    }
+
+    document.getElementById('confirmNameBtn').onclick = () => {
+      const val = document.getElementById('speciesInput').value.trim();
+      if (!val) return;
+      SoundEngine.playClick();
+      player.species = val;
+      document.getElementById('nameModal').classList.add('hidden');
+      document.getElementById('hud').classList.remove('hidden');
+      document.getElementById('controlsHint').classList.remove('hidden');
+      inGame = true;
+      paused = false;
+    };
+
+    document.getElementById('openEvoBtn').onclick = openEvolutionMenu;
+    document.getElementById('simpleDivideBtn').onclick = performSimpleDivision;
+    document.getElementById('cancelEvoBtn').onclick = performSimpleDivision;
+
+    function triggerGameOver(reasonKey) {
+      if (gameOver) return;
+      gameOver = true;
+      SoundEngine.playDeath();
+      document.getElementById('gameOverReason').textContent = t(reasonKey);
+      document.getElementById('gameOverModal').classList.remove('hidden');
+    }
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      if (dashCooldown > 0) dashCooldown -= dt;
+      if (excreteCooldown > 0) excreteCooldown -= dt;
+
+      if (inGame && !paused && !gameOver) {
+        if (foods.length < 70 && Math.random() < 0.35) spawnFood(1);
+
+        // Обновление и постепенное растворение отходов (кала)
+        for (let w = wastes.length - 1; w >= 0; w--) {
+          const ws = wastes.at(w);
+          ws.x += ws.vx * dt;
+          ws.y += ws.vy * dt;
+          ws.vx *= 0.93;
+          ws.vy *= 0.93;
+          ws.life -= dt;
+          if (ws.life <= 0) wastes.splice(w, 1);
+        }
+
+        for (let i = bacteria.length - 1; i >= 0; i--) {
+          const b = bacteria.at(i);
+          if (!b) continue;
+          const ph = computePhenotype(b.traits);
+          b.phase += dt;
+
+          // Обработка плавной анимации деления с перетяжкой
+          if (b.dividing > 0) {
+            b.dividing += dt * 0.85;
+            if (b.dividing >= 1.0) {
+              b.dividing = 0;
+              b.food *= 0.5;
+              if (b.pendingChild && bacteria.length < 48) {
+                const child = createClone(b, b.pendingChild.species, b.pendingChild.traits);
+                bacteria.push(child);
+                const perp = b.angle + Math.PI / 2;
+                b.vx -= Math.cos(perp) * 45;
+                b.vy -= Math.sin(perp) * 45;
+              }
+              b.pendingChild = null;
+            }
+          }
+
+          if (b.isPlayer) {
+            let ax = 0, ay = 0;
+            if (keys['w'] || keys['ц']) ay -= 1;
+            if (keys['s'] || keys['ы']) ay += 1;
+            if (keys['a'] || keys['ф']) ax -= 1;
+            if (keys['d'] || keys['в']) ax += 1;
+            if (ax !== 0 || ay !== 0) {
+              const l = Math.hypot(ax, ay);
+              b.vx += (ax / l) * ph.speed * 4.5 * dt;
+              b.vy += (ay / l) * ph.speed * 4.5 * dt;
+              b.angle = Math.atan2(b.vy, b.vx);
+              swimSoundTimer -= dt;
+              if (swimSoundTimer <= 0) { SoundEngine.playSwimPulse(); swimSoundTimer = 0.28; }
+            }
+            b.dna += 2.2 * ph.dnaMult * dt;
+          } else {
+            let target = null, minDist = 280;
+            if (ph.predator) {
+              for (const other of bacteria) {
+                if (other === b) continue;
+                const oPh = computePhenotype(other.traits);
+                if (!oPh.armor && ph.sizeMult >= oPh.sizeMult * 0.95) {
+                  const d = Math.hypot(other.x - b.x, other.y - b.y);
+                  if (d < minDist) { minDist = d; target = other; }
+                }
+              }
+            }
+            if (!target) {
+              for (const f of foods) {
+                const d = Math.hypot(f.x - b.x, f.y - b.y);
+                if (d < minDist) { minDist = d; target = f; }
+              }
+            }
+            if (target) {
+              const ang = Math.atan2(target.y - b.y, target.x - b.x);
+              b.vx += Math.cos(ang) * ph.speed * 2.6 * dt;
+              b.vy += Math.sin(ang) * ph.speed * 2.6 * dt;
+              b.angle = Math.atan2(b.vy, b.vx);
+            } else {
+              b.angle += (Math.random() - 0.5) * 2 * dt;
+              b.vx += Math.cos(b.angle) * ph.speed * 1.2 * dt;
+              b.vy += Math.sin(b.angle) * ph.speed * 1.2 * dt;
+            }
+          }
+
+          const friction = ph.glide ? 0.955 : 0.92;
+          b.vx *= friction; b.vy *= friction;
+          b.x = Math.max(20, Math.min(W - 20, b.x + b.vx * dt));
+          b.y = Math.max(20, Math.min(H - 20, b.y + b.vy * dt));
+
+          const wantsEat = b.isPlayer ? (keys['e'] || keys['у']) : (b.food < ph.maxFood * 0.82);
+          if (wantsEat) {
+            let atePrey = false;
+            if (ph.predator) {
+              for (let k = bacteria.length - 1; k >= 0; k--) {
+                const prey = bacteria.at(k);
+                if (!prey || prey === b) continue;
+                const pPh = computePhenotype(prey.traits);
+                if (pPh.armor && !b.isPlayer) continue;
+                if (ph.sizeMult >= pPh.sizeMult * 0.9 && Math.hypot(prey.x - b.x, prey.y - b.y) <= ph.eatRange) {
+                  b.food += 28 * ph.preyMult;
+                  if (b.isPlayer) { b.dna += 8 * ph.dnaMult * ph.preyMult; SoundEngine.playPredatorBite(); }
+                  if (prey.isPlayer) { triggerGameOver('deathEaten'); break; }
+                  bacteria.splice(k, 1);
+                  if (k < i) i--;
+                  atePrey = true;
+                  break;
+                }
+              }
+            }
+            if (!atePrey) {
+              for (let j = foods.length - 1; j >= 0; j--) {
+                const f = foods.at(j);
+                if (Math.hypot(f.x - b.x, f.y - b.y) <= ph.eatRange) {
+                  b.food += f.val * ph.foodMult;
+                  if (b.isPlayer) { b.dna += 1.5 * ph.dnaMult; SoundEngine.playEat(40); }
+                  else if (Math.hypot(b.x - player.x, b.y - player.y) < 350) SoundEngine.playEat(-90);
+                  foods.splice(j, 1);
+                  break;
+                }
+              }
+            }
+          }
+
+          const activeDrain = (ph.spore && (b.food / ph.maxFood) < 0.2) ? ph.drain * 0.12 : ph.drain;
+          b.food += (ph.photo - activeDrain) * dt;
+
+          if (b.isPlayer) {
+            if (b.food > ph.maxFood && b.dividing === 0) triggerGameOver('deathBurst');
+            else if (b.food <= 0) triggerGameOver('deathStarve');
+          } else {
+            if (b.food <= 0 || b.food > ph.maxFood * 1.15) bacteria.splice(i, 1);
+            else if (b.food >= ph.maxFood * 0.75 && b.dividing === 0 && bacteria.length < 40 && Math.random() < 0.02) {
+              startDivisionAnimation(b, b.species, b.traits);
+            }
+          }
+        }
+      }
+
+      ctx.fillStyle = '#060e17';
+      ctx.fillRect(0, 0, W, H);
+
+      if (config.gfx >= 1) {
+        ctx.strokeStyle = 'rgba(93, 173, 226, 0.06)';
+        ctx.lineWidth = 1;
+        for (let x = 0; x < W; x += 80) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+        for (let y = 0; y < H; y += 80) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+      }
+
+      // Отрисовка растворяющихся отходов (кала)
+      for (const ws of wastes) {
+        const alpha = Math.max(0, ws.life / ws.maxLife);
+        ctx.beginPath();
+        ctx.arc(ws.x, ws.y, ws.r * (0.6 + 0.4 * alpha), 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(110, 82, 54, ${alpha * 0.85})`;
+        ctx.fill();
+      }
+
+      for (const f of foods) {
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fillStyle = f.color; ctx.fill();
+      }
+
+      for (const b of bacteria) {
+        if (!inGame) b.phase += dt * 0.6;
+        drawBacterium(ctx, b, false);
+      }
+
+      if (config.gfx >= 2) {
+        const grad = ctx.createRadialGradient(W / 2, H / 2, W * 0.28, W / 2, H / 2, W * 0.72);
+        grad.addColorStop(0, 'rgba(0,0,0,0)');
+        grad.addColorStop(1, 'rgba(2, 6, 12, 0.58)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      if (inGame) {
+        const pPh = computePhenotype(player.traits);
+        const pct = Math.max(0, Math.min(100, Math.round((player.food / pPh.maxFood) * 100)));
+        document.getElementById('hudSpecies').textContent = player.species;
+        document.getElementById('hudFoodText').textContent = pct + '%';
+        const bar = document.getElementById('hudFoodBar');
+        bar.style.width = pct + '%';
+        bar.style.background = pct > 88 ? '#e74c3c' : (pct >= 65 ? '#f1c40f' : '#2ecc71');
+        document.getElementById('hudDna').textContent = Math.floor(player.dna);
+        document.getElementById('hudPop').textContent = bacteria.length;
+        document.getElementById('hudReady').style.display = pct >= 65 ? 'block' : 'none';
+
+        const dPack = config.lang === 'ru' ? null : MUT_I18N.en;
+        document.getElementById('hudDietBadge').textContent = pPh.predator
+          ? (dPack ? dPack.dietPred : '🦷 Хищник (можно есть клетки на [E])')
+          : (pPh.photo > 0
+            ? (dPack ? dPack.dietAuto : '🌿 Автотроф + Собиратель')
+            : (dPack ? dPack.dietOrg : '🔵 Органик-собиратель'));
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    applyTranslations();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
